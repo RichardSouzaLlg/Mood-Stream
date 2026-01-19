@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MoodStream | Seu Diário Cromático</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Cores Padrão (Neutro) */
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --text-color: #ffffff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            transition: background 1.5s ease; /* Transição suave de cores */
+            color: var(--text-color);
+            padding: 20px;
+        }
+
+        .glass-container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            padding: 40px;
+            width: 100%;
+            max-width: 600px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            text-align: center;
+        }
+
+        h1 { font-size: 2.5rem; margin-bottom: 10px; font-weight: 600; letter-spacing: -1px; }
+        p { margin-bottom: 30px; opacity: 0.8; }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            color: white;
+            font-size: 1.1rem;
+            outline: none;
+            resize: none;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        textarea:focus { background: rgba(255, 255, 255, 0.1); border-color: white; }
+
+        .mood-indicator {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .mood-tag {
+            font-size: 1.2rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .suggestion { font-size: 0.9rem; opacity: 0.9; font-style: italic; }
+
+        /* Estilo das barras de progresso de sentimentos */
+        .mood-stats { margin-top: 15px; display: flex; justify-content: center; gap: 10px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; background: white; opacity: 0.3; transition: 0.5s; }
+        .dot.active { opacity: 1; transform: scale(1.3); box-shadow: 0 0 10px white; }
+
+    </style>
+</head>
+<body>
+
+    <div class="glass-container">
+        <h1>MoodStream</h1>
+        <p>Como você descreveria o seu momento agora?</p>
+
+        <textarea id="moodInput" placeholder="Escreva sobre o seu dia, seus planos ou como se sente..."></textarea>
+
+        <div class="mood-indicator">
+            <span class="mood-tag" id="moodTag">Neutro</span>
+            <div class="suggestion" id="moodSuggestion">Aguardando sua história...</div>
+            
+            <div class="mood-stats">
+                <div class="dot" id="dot-happy"></div>
+                <div class="dot" id="dot-sad"></div>
+                <div class="dot" id="dot-angry"></div>
+                <div class="dot" id="dot-calm"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('moodInput');
+        const body = document.body;
+        const tag = document.getElementById('moodTag');
+        const suggestion = document.getElementById('moodSuggestion');
+
+        // Banco de palavras-chave para análise simples
+       const dictionary = {
+    happy: {
+        words: ['feliz', 'alegre', 'incrível', 'ótimo', 'bom', 'consegui', 'amor', 'maravilhoso', 'festa', 'sol', 'top', 'sucesso', 'gratidão'],
+        gradient: 'linear-gradient(135deg, #f6d365 0%, #fda085 100%)',
+        label: 'Radiante ☀️',
+        suggest: 'Momento perfeito para celebrar! Ouça algo vibrante.',
+        dot: 'dot-happy'
+    },
+    sad: {
+        words: ['triste', 'cansado', 'mal', 'ruim', 'difícil', 'saudade', 'chorar', 'sozinho', 'desânimo', 'chuva', 'magoado', 'tristeza', 'vazio', 'depressão', 'solitário', 'frustrado', 'desesperado', 'derrubei '],
+        gradient: 'linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)',
+        label: 'Melancólico 🌧️',
+        suggest: 'Tudo bem não estar bem. Que tal um som de piano ou chuva?',
+        dot: 'dot-sad'
+    },
+    angry: {
+        words: ['raiva', 'ódio', 'odeio', 'estressado', 'irritado', 'saco', 'urgente', 'problema', 'errado', 'gritar', 'inveja', 'vingança', 'farto'],
+        gradient: 'linear-gradient(135deg, #ed213a 0%, #93291e 100%)',
+        label: 'Intenso 🔥',
+        suggest: 'Respire fundo. Rock pesado ou batidas intensas podem ajudar a descarregar.',
+        dot: 'dot-angry'
+    },
+    calm: {
+        words: ['paz', 'tranquilo', 'relaxar', 'meditar', 'calma', 'sereno', 'silêncio', 'descanso', 'leve', 'zen', 'equilíbrio', 'suave'],
+        gradient: 'linear-gradient(135deg, #a8e063 0%, #56ab2f 100%)',
+        label: 'Sereno 🍃',
+        suggest: 'Mantenha esse estado. Músicas ambiente e sons da natureza combinam.',
+        dot: 'dot-calm'
+    }
+};
+
+        input.addEventListener('input', () => {
+            const text = input.value.toLowerCase();
+            let currentMood = null;
+
+            // Lógica de análise: conta qual categoria tem mais palavras presentes
+            let maxCount = 0;
+
+            for (const [mood, data] of Object.entries(dictionary)) {
+                let count = 0;
+                data.words.forEach(word => {
+                    if (text.includes(word)) count++;
+                });
+
+                if (count > maxCount) {
+                    maxCount = count;
+                    currentMood = data;
+                }
+            }
+
+            if (currentMood && text.length > 5) {
+                updateInterface(currentMood);
+            } else if (text.length === 0) {
+                resetInterface();
+            }
+        });
+
+        function updateInterface(mood) {
+            body.style.background = mood.gradient;
+            tag.innerText = mood.label;
+            suggestion.innerText = mood.suggest;
+            
+            // Atualiza os pontos visuais
+            document.querySelectorAll('.dot').forEach(d => d.classList.remove('active'));
+            document.getElementById(mood.dot).classList.add('active');
+        }
+
+        function resetInterface() {
+            body.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+            tag.innerText = 'Neutro';
+            suggestion.innerText = 'Aguardando sua história...';
+            document.querySelectorAll('.dot').forEach(d => d.classList.remove('active'));
+        }
+    </script>
+</body>
+</html>
